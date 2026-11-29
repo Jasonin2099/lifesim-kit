@@ -46,6 +46,7 @@ function fillQueue(pack, state) {
   let pool = eligible(pack, state);
   while (drawn.length < n && pool.length) {
     const e = pickWeighted(state, pool);
+    if (!e) break; // only weight-0 events left: they never draw (and used to crash here)
     drawn.push(e.id);
     pool = pool.filter((x) => x !== e);
   }
@@ -89,7 +90,8 @@ export function createGame(pack, { seed, state } = {}) {
     if (!s.queue.length) return advance();
     enter();
   };
-  if (!state) { fillQueue(pack, s); enter(); }
+  // a turn 1 with nothing to show (every event starts later, or only weight-0 events) moves on like any other empty turn
+  if (!state) { fillQueue(pack, s); if (s.queue.length) enter(); else advance(); }
 
   return {
     pack,
@@ -133,12 +135,14 @@ export function validatePack(pack) {
   if (!pack.id) errs.push('pack.id missing');
   if (!pack.stats || !Object.keys(pack.stats).length) errs.push('pack.stats missing');
   if (!(pack.turns > 0)) errs.push('pack.turns must be > 0');
+  if (pack.perTurn !== undefined && !(Number.isInteger(pack.perTurn) && pack.perTurn >= 0)) errs.push('pack.perTurn must be a whole number >= 0');
   const ids = new Set();
   for (const e of pack.events ?? []) {
     if (ids.has(e.id)) errs.push('duplicate event id ' + e.id);
     ids.add(e.id);
     if (!e.choices?.length) errs.push(`${e.id}: no choices`);
     if (e.cooldown !== undefined && !(Number.isInteger(e.cooldown) && e.cooldown >= 0)) errs.push(`${e.id}: cooldown must be a whole number >= 0`);
+    if (e.weight !== undefined && !(typeof e.weight === 'number' && Number.isFinite(e.weight) && e.weight >= 0)) errs.push(`${e.id}: weight must be a number >= 0`);
     for (const k of Object.keys(e.onEnter ?? {}))
       if (!['flag', 'unflag'].includes(k) && !(k in pack.stats)) errs.push(`${e.id}: onEnter: unknown stat "${k}"`);
     effectErrors(e.onEnter, `${e.id}: onEnter`, errs);
