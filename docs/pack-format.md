@@ -20,7 +20,7 @@ simulator) lists things that load fine but are probably wrong.
 | `id` | string | **required** | Used in save files; a save only loads into the pack with the same id. |
 | `title`, `intro` | text | | Shown on the title screen. |
 | `turns` | number | **required, > 0** | How many turns a run lasts. |
-| `perTurn` | number | `2` | How many pool events are drawn each turn, after the fixed ones. |
+| `perTurn` | number | `2` | How many pool events are drawn each turn, after the fixed ones (a whole number ≥ 0). A turn with nothing to show is skipped, turn 1 included. |
 | `turnLabel` | text | | Turn header in the demo; `{n}` is the turn number. |
 | `perTurnEffect` | effect | | Applied at the start of every turn after the first (salary, rest…). |
 | `stats` | object | **required, non-empty** | See below. |
@@ -48,7 +48,7 @@ simulator) lists things that load fine but are probably wrong.
 | `fixed` | | Turn number. The event always comes first on that turn (if its `when` passes) and is never drawn from the pool. Warns if outside `1..turns`. |
 | `turns` | any turn | `[from, to]` or `[turn]`: when the event may be drawn. Warns if it can never happen. |
 | `when` | always | [Condition](#conditions) that must pass for the event to be drawn or shown. |
-| `weight` | `1` | Relative chance when drawing from the pool. `0` never draws. |
+| `weight` | `1` | Relative chance when drawing from the pool: a number ≥ 0 (`validatePack()` rejects strings and negatives). `0` never draws. |
 | `once` | `true` | Set `false` to let the event come back after it has been seen. |
 | `cooldown` | `0` | With `once: false`: after the event is shown it sits out this many turns (`2` → seen on turn 3, back from turn 6). Must be a whole number ≥ 0. Warns if set on a `once` or `fixed` event, where it does nothing. |
 | `onEnter` | none | [Effect](#effects) applied once, the moment the event becomes the current one (before the player chooses), so choice `when` conditions and `{stat:…}` text already see it. Stat keys must exist. What it changed is in `state.entered` / `game.entered()` and in the run log as `entered`; the demo shows it under the event text, and `npm run simulate` prints, per bot, how often each onEnter fired and its average real change after clamping (`onEnter` in the `--json` report). Immediate endings are checked right after the onEnter too: if it already meets one, the run ends at once without showing choices (logged with `choice: null`). |

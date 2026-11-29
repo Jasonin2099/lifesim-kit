@@ -587,3 +587,42 @@ test('packWarnings: language maps missing a language or with different placehold
   assert.deepEqual(packWarnings({ ...q, stats: { m: { initial: 5 } }, title: 'T', turnLabel: 'Turn {n}',
     events: [{ ...q.events[0], text: 'x', choices: [{ label: 'go', effect: { flag: 'x' } }] }], endings: [{ id: 'won', when: { flag: 'x' }, title: { en: 'End' } }, { id: 'fallback' }] }), []);
 });
+
+test('a pool of only weight-0 events draws nothing instead of crashing', () => {
+  const p = { id: 'w0', turns: 3, perTurn: 2, stats: { a: { initial: 0 } },
+    events: [{ id: 'x', weight: 0, choices: [{ text: 'ok' }] }, { id: 'y', weight: 0, once: false, choices: [{ text: 'ok' }] },
+      { id: 'f', fixed: 2, choices: [{ text: 'ok' }] }],
+    endings: [{ id: 'end' }] };
+  const g = createGame(p, { seed: 1 });
+  const shown = [];
+  while (!g.state.ended) { shown.push(g.current()?.id); if (g.current()) g.choose(0); else break; }
+  assert.equal(g.state.ended, true);
+  assert.deepEqual(shown, ['f']);
+  assert.equal(g.state.ending, 'end');
+});
+
+test('validatePack rejects a weight or perTurn that silently misbehaves', () => {
+  const base = () => ({ id: 'v', turns: 2, stats: { a: {} }, events: [{ id: 'x', choices: [{ text: 'ok' }] }], endings: [{ id: 'end' }] });
+  for (const w of ['2', 'heavy', -1, null, Infinity]) {
+    const p = base(); p.events[0].weight = w;
+    assert.throws(() => validatePack(p), /x: weight must be a number >= 0/, String(w));
+  }
+  for (const n of ['2', -1, 1.5]) {
+    const p = base(); p.perTurn = n;
+    assert.throws(() => validatePack(p), /perTurn must be a whole number >= 0/, String(n));
+  }
+  const ok = base(); ok.events[0].weight = 0; ok.perTurn = 0; assert.ok(validatePack(ok));
+});
+
+test('a first turn with no events moves on instead of leaving the game stuck', () => {
+  const p = { id: 'late', turns: 3, perTurnEffect: { a: 1 }, stats: { a: { initial: 0 } },
+    events: [{ id: 'x', turns: [2, 3], choices: [{ text: 'ok' }] }], endings: [{ id: 'end' }] };
+  const g = createGame(p, { seed: 1 });
+  assert.equal(g.current()?.id, 'x');
+  assert.equal(g.state.turn, 2);
+  assert.equal(g.state.stats.a, 1, 'turn 2 start effect applied once');
+  g.choose(0);
+  assert.equal(g.state.ended, true);
+  // simulate() used to throw "no current event" on such a pack
+  assert.deepEqual(simulate(p, strategies.first, 5).endings, { end: 5 });
+});

@@ -21,6 +21,15 @@
   warnings; simulator behaviour unchanged.
 
 ### Fixed
+- A game whose first turn had nothing to show (every event starts on a later turn, or only
+  `weight: 0` events are eligible) was stuck from the start: `current()` was `null`, the run
+  never ended and `choose()` / `simulate()` threw "no current event". Turn 1 now moves on like
+  any other empty turn.
+- When only `weight: 0` events were eligible, drawing from the pool crashed with "Cannot read
+  properties of null"; they now simply never draw, as documented.
+- `validatePack()` rejects an event `weight` that is not a number ≥ 0 (a non-numeric weight
+  like `"heavy"` made every draw pick the last eligible event, a negative one was quietly
+  treated as 0) and a `perTurn` that is not a whole number ≥ 0. Both bundled packs pass; simulator output unchanged.
 - Demo: when the browser blocks site data, reading `localStorage` throws, and the demo
   stayed on "loading…". It now falls back to memory (no resume / remembered language in
   that case). If a pack file can't be fetched, the page says so instead of hanging.
