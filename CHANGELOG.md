@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+- An event with `turns: 3` (a number instead of `[3]`), a non-whole `fixed` (`"2"`, `2.5`) or
+  a non-whole pack `turns` passed `validatePack()` and then silently never appeared (or ran a
+  fractional last turn); `packWarnings()` — and so `npm run simulate` — crashed with
+  "is not iterable" on the bare `turns` number. These are `validatePack()` errors now, and
+  `packWarnings()` skips a malformed `turns` instead of throwing. Both bundled packs pass
+  unchanged.
+
 ### Added
 - `packWarnings()` checks language maps: once any text in a pack is a
   `{ "zh": …, "en": …, "ja": … }` map, it lists maps that lack one of the pack's languages
