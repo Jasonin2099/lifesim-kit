@@ -19,7 +19,7 @@ simulator) lists things that load fine but are probably wrong.
 |---|---|---|---|
 | `id` | string | **required** | Used in save files; a save only loads into the pack with the same id. |
 | `title`, `intro` | text | | Shown on the title screen. |
-| `turns` | number | **required, > 0** | How many turns a run lasts. |
+| `turns` | number | **required, whole number > 0** | How many turns a run lasts. |
 | `perTurn` | number | `2` | How many pool events are drawn each turn, after the fixed ones (a whole number ≥ 0). A turn with nothing to show is skipped, turn 1 included. |
 | `turnLabel` | text | | Turn header in the demo; `{n}` is the turn number. |
 | `perTurnEffect` | effect | | Applied at the start of every turn after the first (salary, rest…). |
@@ -45,8 +45,8 @@ simulator) lists things that load fine but are probably wrong.
 |---|---|---|
 | `id` | **required, unique** | |
 | `title`, `text` | | |
-| `fixed` | | Turn number. The event always comes first on that turn (if its `when` passes) and is never drawn from the pool. Warns if outside `1..turns`. |
-| `turns` | any turn | `[from, to]` or `[turn]`: when the event may be drawn. Warns if it can never happen. |
+| `fixed` | | Turn number (a whole number). The event always comes first on that turn (if its `when` passes) and is never drawn from the pool. Warns if outside `1..turns`. |
+| `turns` | any turn | `[from, to]` or `[turn]` (whole numbers; a bare `3` is an error): when the event may be drawn. Warns if it can never happen. |
 | `when` | always | [Condition](#conditions) that must pass for the event to be drawn or shown. |
 | `weight` | `1` | Relative chance when drawing from the pool: a number ≥ 0 (`validatePack()` rejects strings and negatives). `0` never draws. |
 | `once` | `true` | Set `false` to let the event come back after it has been seen. |

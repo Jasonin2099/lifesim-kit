@@ -626,3 +626,24 @@ test('a first turn with no events moves on instead of leaving the game stuck', (
   // simulate() used to throw "no current event" on such a pack
   assert.deepEqual(simulate(p, strategies.first, 5).endings, { end: 5 });
 });
+
+test('turns / fixed that can never match a turn are errors, and packWarnings does not throw on them', () => {
+  const tiny = (ev, extra = {}) => ({ id: 't', turns: 3, perTurn: 1, stats: { a: {} }, ...extra,
+    events: [ev, { id: 'filler', choices: [{ label: 'ok' }] }], endings: [{ id: 'end' }] });
+  const go = [{ label: 'go' }];
+  // these used to load and then never show the event
+  for (const [ev, re] of [
+    [{ id: 'x', turns: 2, choices: go }, /x: turns must be \[from, to\] or \[turn\].*got 2/],
+    [{ id: 'x', turns: ['2'], choices: go }, /x: turns must be/],
+    [{ id: 'x', turns: [1, 2, 3], choices: go }, /x: turns must be/],
+    [{ id: 'x', fixed: '2', choices: go }, /x: fixed must be a whole turn number, got "2"/],
+    [{ id: 'x', fixed: 2.5, choices: go }, /x: fixed must be a whole turn number/],
+  ]) {
+    assert.throws(() => validatePack(tiny(ev)), re);
+    assert.doesNotThrow(() => packWarnings(tiny(ev)));
+  }
+  assert.throws(() => validatePack(tiny({ id: 'x', choices: go }, { turns: 2.5 })), /pack\.turns must be a whole number > 0/);
+  // still fine: [n], [n, m], fixed: false, no turns at all
+  for (const ev of [{ id: 'x', turns: [2], choices: go }, { id: 'x', turns: [1, 3], choices: go }, { id: 'x', fixed: false, choices: go }, { id: 'x', fixed: 2, choices: go }])
+    assert.ok(validatePack(tiny(ev)));
+});

@@ -134,7 +134,7 @@ export function validatePack(pack) {
   const errs = [];
   if (!pack.id) errs.push('pack.id missing');
   if (!pack.stats || !Object.keys(pack.stats).length) errs.push('pack.stats missing');
-  if (!(pack.turns > 0)) errs.push('pack.turns must be > 0');
+  if (!(Number.isInteger(pack.turns) && pack.turns > 0)) errs.push('pack.turns must be a whole number > 0');
   if (pack.perTurn !== undefined && !(Number.isInteger(pack.perTurn) && pack.perTurn >= 0)) errs.push('pack.perTurn must be a whole number >= 0');
   const ids = new Set();
   for (const e of pack.events ?? []) {
@@ -142,6 +142,10 @@ export function validatePack(pack) {
     ids.add(e.id);
     if (!e.choices?.length) errs.push(`${e.id}: no choices`);
     if (e.cooldown !== undefined && !(Number.isInteger(e.cooldown) && e.cooldown >= 0)) errs.push(`${e.id}: cooldown must be a whole number >= 0`);
+    // a non-whole `fixed` or a `turns` that isn't [n] / [n, m] never matches a turn: the event silently never appears
+    if (e.fixed !== undefined && e.fixed !== false && !Number.isInteger(e.fixed)) errs.push(`${e.id}: fixed must be a whole turn number, got ${JSON.stringify(e.fixed)}`);
+    if (e.turns !== undefined && !(Array.isArray(e.turns) && (e.turns.length === 1 || e.turns.length === 2) && e.turns.every(Number.isInteger)))
+      errs.push(`${e.id}: turns must be [from, to] or [turn] (whole numbers), got ${JSON.stringify(e.turns)}`);
     if (e.weight !== undefined && !(typeof e.weight === 'number' && Number.isFinite(e.weight) && e.weight >= 0)) errs.push(`${e.id}: weight must be a number >= 0`);
     for (const k of Object.keys(e.onEnter ?? {}))
       if (!['flag', 'unflag'].includes(k) && !(k in pack.stats)) errs.push(`${e.id}: onEnter: unknown stat "${k}"`);
@@ -229,7 +233,7 @@ export function packWarnings(pack) {
   const warns = [];
   const T = pack.turns;
   for (const e of pack.events ?? []) {
-    if (e.turns) {
+    if (Array.isArray(e.turns)) {
       const [lo, hi = lo] = e.turns;
       if (lo > hi) warns.push(`${e.id}: turns [${lo}, ${hi}] is reversed, the event can never appear`);
       else if (hi < 1 || lo > T) warns.push(`${e.id}: turns [${lo}, ${hi}] is outside 1..${T}, the event can never appear`);
