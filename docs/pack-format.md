@@ -17,7 +17,7 @@ simulator) lists things that load fine but are probably wrong.
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `id` | string | **required** | Used in save files; a save only loads into the pack with the same id. |
+| `id` | string | **required** | Used in save files; a save only loads into the pack with the same id. `loadGame()` also refuses a save that no longer fits the pack (an event in its queue was renamed or removed, a stat was added or removed, `turns` got shorter) with `incompatible save: …`, instead of loading a game that is stuck. |
 | `title`, `intro` | text | | Shown on the title screen. |
 | `turns` | number | **required, whole number > 0** | How many turns a run lasts. |
 | `perTurn` | number | `2` | How many pool events are drawn each turn, after the fixed ones (a whole number ≥ 0). A turn with nothing to show is skipped, turn 1 included. |
@@ -38,6 +38,8 @@ simulator) lists things that load fine but are probably wrong.
 | `label` | | Display name. |
 | `initial` | `0` | Value at the start of a run. |
 | `min`, `max` | none | Every change is rounded and clamped to this range. The demo draws a bar when `max < 1000`. |
+
+`initial`, `min` and `max` must be numbers, `min` not above `max`, and `initial` inside `min..max` (it is not clamped, so the run would start out of range): `validatePack()` errors otherwise.
 
 ## `events`
 

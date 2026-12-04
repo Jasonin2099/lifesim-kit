@@ -129,8 +129,31 @@ export function createGame(pack, { seed, state } = {}) {
 
 export function loadGame(pack, json) {
   const st = JSON.parse(json);
-  if (st.v !== SAVE_VERSION || st.pack !== pack.id) throw new Error('incompatible save');
+  if (st?.v !== SAVE_VERSION || st.pack !== pack.id) throw new Error('incompatible save');
+  // A save made before the pack was edited (same id) can point at an event that is gone or miss a
+  // new stat: the game would load with no current event (choose() throws, the run never ends) or
+  // with a stat that effects skip and text shows as "{stat:…}". Refuse it instead.
+  const problem = saveProblem(pack, st);
+  if (problem) throw new Error('incompatible save: ' + problem);
   return createGame(pack, { state: st });
+}
+
+function saveProblem(pack, st) {
+  const ids = new Set((pack.events ?? []).map((e) => e.id));
+  const stats = Object.keys(pack.stats ?? {});
+  if (!st.stats || typeof st.stats !== 'object') return 'no stats';
+  const missing = stats.filter((k) => typeof st.stats[k] !== 'number');
+  if (missing.length) return `no value for stat ${missing.join(', ')}`;
+  const extra = Object.keys(st.stats).filter((k) => !stats.includes(k));
+  if (extra.length) return `stat ${extra.join(', ')} is not in the pack`;
+  if (!Array.isArray(st.queue) || !Array.isArray(st.seen) || !Array.isArray(st.log) || !st.flags || typeof st.flags !== 'object') return 'missing queue / seen / log / flags';
+  if (!Number.isInteger(st.turn) || st.turn < 1 || st.turn > pack.turns) return `turn ${st.turn} is outside 1..${pack.turns}`;
+  if (!Number.isInteger(st.rng)) return 'no RNG state';
+  const gone = st.queue.filter((id) => !ids.has(id));
+  if (gone.length) return `event ${gone.join(', ')} is not in the pack`;
+  if (st.ended) return st.ending === null || (pack.endings ?? []).some((e) => e.id === st.ending) ? null : `ending ${st.ending} is not in the pack`;
+  if (!st.queue.length) return 'nothing left to play';
+  return null;
 }
 
 export function validatePack(pack) {
@@ -139,6 +162,16 @@ export function validatePack(pack) {
   if (!pack.stats || !Object.keys(pack.stats).length) errs.push('pack.stats missing');
   if (!(Number.isInteger(pack.turns) && pack.turns > 0)) errs.push('pack.turns must be a whole number > 0');
   if (pack.perTurn !== undefined && !(Number.isInteger(pack.perTurn) && pack.perTurn >= 0)) errs.push('pack.perTurn must be a whole number >= 0');
+  // stats: `initial` is not clamped, so one outside min..max starts the run out of range (and a
+  // string `initial` turns into text on the first change); min above max makes clamping flip-flop
+  for (const [k, d] of Object.entries(pack.stats ?? {})) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) { errs.push(`stat ${k}: must be an object like { "initial": 0 }`); continue; }
+    const bad = ['initial', 'min', 'max'].filter((f) => d[f] !== undefined && !(typeof d[f] === 'number' && Number.isFinite(d[f])));
+    if (bad.length) { errs.push(`stat ${k}: ${bad.join(' / ')} must be a number`); continue; }
+    if (d.min !== undefined && d.max !== undefined && d.min > d.max) errs.push(`stat ${k}: min ${d.min} is greater than max ${d.max}`);
+    else if ((d.min !== undefined && (d.initial ?? 0) < d.min) || (d.max !== undefined && (d.initial ?? 0) > d.max))
+      errs.push(`stat ${k}: initial ${d.initial ?? 0}${d.initial === undefined ? ' (the default)' : ''} is outside ${d.min ?? '-∞'}..${d.max ?? '∞'}`);
+  }
   const ids = new Set();
   for (const e of pack.events ?? []) {
     if (ids.has(e.id)) errs.push('duplicate event id ' + e.id);
