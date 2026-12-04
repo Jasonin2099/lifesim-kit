@@ -22,7 +22,7 @@ simulator) lists things that load fine but are probably wrong.
 | `turns` | number | **required, whole number > 0** | How many turns a run lasts. |
 | `perTurn` | number | `2` | How many pool events are drawn each turn, after the fixed ones (a whole number ≥ 0). A turn with nothing to show is skipped, turn 1 included. |
 | `turnLabel` | text | | Turn header in the demo; `{n}` is the turn number. |
-| `perTurnEffect` | effect | | Applied at the start of every turn after the first (salary, rest…). |
+| `perTurnEffect` | effect | | Applied at the start of every turn after the first (salary, rest…). Immediate endings are checked right after it: if it meets one, the run ends before that turn's events are drawn. |
 | `stats` | object | **required, non-empty** | See below. |
 | `events` | array | | See below. |
 | `endings` | array | **needs one without `when`** | See below. |
@@ -78,7 +78,7 @@ Checked in order; the first whose `when` passes wins.
 |---|---|
 | `id`, `title`, `text` | |
 | `when` | Condition. Leave it out on the last ending so every run has one (**required**). |
-| `immediate` | `true` checks this ending after every choice and every `onEnter`, not only after the last turn — for game-overs like running out of energy. |
+| `immediate` | `true` checks this ending after every choice, every `onEnter` and every `perTurnEffect`, not only after the last turn — for game-overs like running out of energy. |
 
 ## Conditions
 
