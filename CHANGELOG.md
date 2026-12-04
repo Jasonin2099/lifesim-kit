@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Fixed
+- Immediate endings were not checked after `perTurnEffect`. When the start-of-turn effect
+  alone met one (say rent drives `money` to 0), the run went on and showed that turn's events,
+  and a choice that raised the stat again skipped the game-over entirely. The run now ends
+  right after `perTurnEffect`, before that turn's events are drawn. Both bundled packs only
+  add energy per turn, so their runs (and `npm run simulate`) are unchanged.
 - An event with `turns: 3` (a number instead of `[3]`), a non-whole `fixed` (`"2"`, `2.5`) or
   a non-whole pack `turns` passed `validatePack()` and then silently never appeared (or ran a
   fractional last turn); `packWarnings()` — and so `npm run simulate` — crashed with

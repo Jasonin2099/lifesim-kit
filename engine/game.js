@@ -8,8 +8,9 @@
 // or as soon as an `immediate` ending matches, the first matching ending wins.
 // An event's `onEnter` effect is applied once, when it becomes the current event
 // (before the player chooses); `state.entered` keeps what it changed. Immediate endings
-// are checked after every onEnter as well as after every choice: if an onEnter already
-// meets one, the run ends right there (the event is logged with `choice: null`).
+// are checked after every onEnter, after every choice and after `perTurnEffect`: if an onEnter
+// already meets one, the run ends right there (the event is logged with `choice: null`); if the
+// turn's `perTurnEffect` does, the run ends before that turn's events are drawn.
 // `onEnterChance: 0..1` makes the onEnter roll the seeded RNG first and apply only below
 // that chance (packs without it never roll, so their runs are unchanged).
 import { check } from './conditions.js';
@@ -85,7 +86,9 @@ export function createGame(pack, { seed, state } = {}) {
     if (s.queue.length) return enter();
     if (s.turn >= pack.turns) return end(findEnding(pack, s, false));
     s.turn++;
-    if (pack.perTurnEffect) applyEffect(pack, s, pack.perTurnEffect);
+    // perTurnEffect can cause a game-over on its own (rent drains money, a night shift drains energy):
+    // end before showing the new turn's events, or the player plays on and may climb back out of it
+    if (pack.perTurnEffect) { applyEffect(pack, s, pack.perTurnEffect); if (checkEnding()) return; }
     fillQueue(pack, s);
     if (!s.queue.length) return advance();
     enter();

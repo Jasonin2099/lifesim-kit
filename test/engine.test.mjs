@@ -647,3 +647,17 @@ test('turns / fixed that can never match a turn are errors, and packWarnings doe
   for (const ev of [{ id: 'x', turns: [2], choices: go }, { id: 'x', turns: [1, 3], choices: go }, { id: 'x', fixed: false, choices: go }, { id: 'x', fixed: 2, choices: go }])
     assert.ok(validatePack(tiny(ev)));
 });
+
+test('an immediate ending met by perTurnEffect ends the run before the next turn is shown', () => {
+  const p = { id: 'rent', turns: 5, perTurn: 1, stats: { energy: { initial: 3, min: 0, max: 10 } }, perTurnEffect: { energy: -3 },
+    events: [{ id: 'a', once: false, choices: [{ effect: { energy: 0 } }, { effect: { energy: 5 } }] }],
+    endings: [{ id: 'dead', immediate: true, when: { stat: 'energy', max: 0 } }, { id: 'ok' }] };
+  const g = createGame(p, { seed: 1 });
+  g.choose(0); // turn 2 starts: energy 3 - 3 = 0
+  assert.equal(g.state.ended, true);
+  assert.equal(g.state.ending, 'dead');
+  assert.equal(g.current(), null);
+  assert.equal(g.state.turn, 2);
+  assert.equal(g.state.log.length, 1);
+  // it used to show turn 2's event, and choosing +5 there escaped the game-over entirely
+});
