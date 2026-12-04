@@ -3,6 +3,16 @@
 ## Unreleased
 
 ### Fixed
+- Stat definitions were not validated. An `initial` outside `min..max` is never clamped, so a
+  run started out of range (`initial: 150` on a `0..100` stat); a string `initial` turned the
+  stat into text on the first change; `min` above `max` made clamping flip between the two.
+  These are `validatePack()` errors now. Both bundled packs pass unchanged.
+- `loadGame()` accepted a save made before the pack was edited (same pack id). If an event in
+  the saved queue had been renamed or removed, the game loaded with no current event —
+  `choose()` threw and the run never ended; a stat added since was missing from the save, so
+  effects skipped it and `{stat:…}` showed as written. Such saves are refused with
+  `incompatible save: …`. (The demo already fell back to the title screen when rendering
+  such a save crashed; now it gets a clear error instead.)
 - Immediate endings were not checked after `perTurnEffect`. When the start-of-turn effect
   alone met one (say rent drives `money` to 0), the run went on and showed that turn's events,
   and a choice that raised the stat again skipped the game-over entirely. The run now ends

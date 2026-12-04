@@ -661,3 +661,33 @@ test('an immediate ending met by perTurnEffect ends the run before the next turn
   assert.equal(g.state.log.length, 1);
   // it used to show turn 2's event, and choosing +5 there escaped the game-over entirely
 });
+
+test('validatePack checks stat definitions', () => {
+  const mk = (stat) => ({ id: 's', turns: 2, stats: { energy: stat }, events: [{ id: 'a', choices: [{}] }], endings: [{ id: 'end' }] });
+  assert.ok(validatePack(mk({ initial: 5, min: 0, max: 10 })));
+  assert.ok(validatePack(mk({})));
+  assert.throws(() => validatePack(mk({ initial: 50, min: 0, max: 10 })), /stat energy: initial 50 is outside 0\.\.10/);
+  assert.throws(() => validatePack(mk({ min: 1, max: 10 })), /initial 0 \(the default\) is outside 1\.\.10/);
+  assert.throws(() => validatePack(mk({ initial: '5' })), /stat energy: initial must be a number/);
+  assert.throws(() => validatePack(mk({ min: 10, max: 0, initial: 5 })), /min 10 is greater than max 0/);
+  assert.throws(() => validatePack(mk(70)), /stat energy: must be an object/);
+});
+
+test('a save from before the pack changed is refused instead of loading a stuck game', () => {
+  const g = createGame(pack, { seed: 9 });
+  g.choose(0);
+  const saved = g.save();
+  assert.ok(loadGame(pack, saved));
+  const renamed = { ...pack, events: pack.events.map((e) => (e.id === g.state.queue[0] ? { ...e, id: e.id + '_v2' } : e)) };
+  assert.throws(() => loadGame(renamed, saved), /incompatible save: event .* is not in the pack/);
+  const moreStats = { ...pack, stats: { ...pack.stats, luck: { initial: 1 } } };
+  assert.throws(() => loadGame(moreStats, saved), /incompatible save: no value for stat luck/);
+  const shorter = { ...pack, turns: 1 };
+  const s2 = JSON.parse(saved); s2.turn = 2;
+  assert.throws(() => loadGame(shorter, JSON.stringify(s2)), /turn 2 is outside 1\.\.1/);
+  const empty = JSON.parse(saved); empty.queue = [];
+  assert.throws(() => loadGame(pack, JSON.stringify(empty)), /nothing left to play/);
+  // a finished run still loads
+  while (!g.state.ended) g.choose(0);
+  assert.equal(loadGame(pack, g.save()).state.ended, true);
+});
