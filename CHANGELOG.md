@@ -3,6 +3,17 @@
 ## Unreleased
 
 ### Fixed
+- Simulator bots mis-scored choices. `flag` / `unflag` were added up as amounts, so the
+  reckless bot scored any choice that sets a flag as `NaN` and never picked it; a `[lo, hi]`
+  range was `NaN` for reckless and a string for the greedy `max-…` bots; greedy ignored the
+  `failure` branch and counted the choice's own `effect` on top of `success`, which `choose()`
+  never applies. Both bots now score the expected effect the way `choose()` applies it (a
+  range counts as its middle). `npm run simulate` changes for the reckless bot in
+  `first-job`: it now takes the offer and friend choices (52 % Passed / 48 % Next stop) and no
+  longer burns out (its 1 % came from the mis-scoring; median energy 8). `burned_out` is still
+  reached, by `max-skill` (10 %). In `night-market` reckless now always ends "Out cold" (was
+  69 %, plus 31 % "Market legend") and `max-stock` ends with less fame (median 6, was 19); no
+  ending or event becomes unreachable in either pack. The random / first bots are unchanged.
 - Ranged effects (`[lo, hi]`) were not uniform: the draw was scaled and rounded, so both ends
   came up half as often as the values between them (`[1, 3]` gave 1 / 2 / 3 about 25 / 50 /
   25 %). Every whole amount in the range is now equally likely. Still one RNG draw per value,

@@ -2,21 +2,29 @@
 import { createGame } from './game.js';
 import { next } from './rng.js';
 
+// What a choice can do, as [probability, effect] pairs, the way choose() applies it: without
+// `chance` its own effect; with `chance` either `success` (or, without one, the choice's own
+// effect) or `failure` (nothing if missing) — never the choice's effect on top.
+const outcomes = (c) => (c.chance === undefined ? [[1, c.effect]] : [[c.chance, (c.success ?? c).effect], [1 - c.chance, c.failure?.effect]]);
+// a stat change as a number: a `[lo, hi]` range counts as its middle
+const amount = (v) => (typeof v === 'number' ? v : Array.isArray(v) ? (v[0] + v[1]) / 2 : 0);
+// stat keys only: `flag` / `unflag` hold flag names, not amounts
+const statChanges = (eff) => Object.entries(eff ?? {}).filter(([k]) => k !== 'flag' && k !== 'unflag').map(([, v]) => amount(v));
+
 export const strategies = {
   random: (g) => g.choices()[Math.floor(next(g.state) * g.choices().length)].index,
   first: (g) => g.choices()[0].index,
-  // maximise one stat greedily, looking only at the immediate effect
+  // maximise one stat greedily, looking only at the immediate (expected) effect
   greedy: (stat) => (g) => {
     const cs = g.choices();
-    const score = (c) => (c.effect?.[stat] ?? 0) + (c.success?.effect?.[stat] ?? 0) * (c.chance ?? 0);
+    const score = (c) => outcomes(c).reduce((t, [p, eff]) => t + p * amount(eff?.[stat]), 0);
     return cs.reduce((a, b) => (score(b) > score(a) ? b : a)).index;
   },
   // reckless: the choice whose expected effects move stats the most in total (sum of |delta|),
   // ignoring direction. Good at finding extreme endings a careful player never reaches.
   reckless: (g) => {
     const cs = g.choices();
-    const sum = (eff, w = 1) => Object.values(eff ?? {}).reduce((t, v) => t + Math.abs(v) * w, 0);
-    const score = (c) => sum(c.effect) + sum(c.success?.effect, c.chance ?? 0) + sum(c.failure?.effect, c.chance === undefined ? 0 : 1 - c.chance);
+    const score = (c) => outcomes(c).reduce((t, [p, eff]) => t + p * statChanges(eff).reduce((u, v) => u + Math.abs(v), 0), 0);
     return cs.reduce((a, b) => (score(b) > score(a) ? b : a)).index;
   },
 };
