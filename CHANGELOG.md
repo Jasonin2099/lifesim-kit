@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Fixed
+- Ranged effects (`[lo, hi]`) were not uniform: the draw was scaled and rounded, so both ends
+  came up half as often as the values between them (`[1, 3]` gave 1 / 2 / 3 about 25 / 50 /
+  25 %). Every whole amount in the range is now equally likely. Still one RNG draw per value,
+  so seeded runs stay in step; both bundled packs use no ranges, so `npm run simulate` is
+  unchanged.
 - Stat definitions were not validated. An `initial` outside `min..max` is never clamped, so a
   run started out of range (`initial: 150` on a `0..100` stat); a string `initial` turned the
   stat into text on the first change; `min` above `max` made clamping flip between the two.

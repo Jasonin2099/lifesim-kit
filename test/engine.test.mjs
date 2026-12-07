@@ -366,6 +366,26 @@ test('applyEffect: [lo, hi] stays in range and hits both ends, clamps, sets and 
   assert.deepEqual(s.flags, { a: true, b: true });
 });
 
+test('applyEffect: every whole amount in [lo, hi] is equally likely, reversed ranges too', () => {
+  const p = { stats: { m: { min: -100, max: 100 } } };
+  for (const range of [[1, 3], [3, 1], [-2, 2], [0.5, 2.5]]) {
+    const n = {}, s = { stats: { m: 0 }, flags: {}, rng: 11 };
+    for (let i = 0; i < 20000; i++) { s.stats.m = 0; applyEffect(p, s, { m: range }); n[s.stats.m] = (n[s.stats.m] ?? 0) + 1; }
+    const lo = Math.ceil(Math.min(...range)), hi = Math.floor(Math.max(...range)), k = hi - lo + 1;
+    assert.deepEqual(Object.keys(n).map(Number).sort((a, b) => a - b), Array.from({ length: k }, (_, i) => lo + i), `${range}`);
+    // the ends used to come up half as often as the values between them
+    for (const c of Object.values(n)) assert.ok(Math.abs(c / 20000 - 1 / k) < 0.02, `${range}: ${JSON.stringify(n)}`);
+  }
+  // still one RNG draw per ranged value
+  const a = { stats: { m: 0 }, flags: {}, rng: 5 }, b = { rng: 5 };
+  applyEffect(p, a, { m: [1, 6] }); next(b);
+  assert.equal(a.rng, b.rng);
+  // no whole number inside: stays within the range after rounding
+  const s = { stats: { m: 0 }, flags: {}, rng: 3 };
+  applyEffect(p, s, { m: [0.2, 0.8] });
+  assert.ok(s.stats.m === 0 || s.stats.m === 1);
+});
+
 test('rng: next() is seeded, in [0, 1), and pickWeighted respects weights', () => {
   const a = { rng: 42 }, b = { rng: 42 };
   for (let i = 0; i < 1000; i++) { const x = next(a); assert.equal(x, next(b)); assert.ok(x >= 0 && x < 1); }

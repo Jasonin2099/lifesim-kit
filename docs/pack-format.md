@@ -118,7 +118,8 @@ just as likely a mistake.
 { "energy": -5, "money": [100, 300], "flag": "met_neighbor", "unflag": ["sick", "late"] }
 ```
 
-- A number adds to the stat; `[lo, hi]` adds a random whole amount in that range.
+- A number adds to the stat; `[lo, hi]` adds a random whole amount in that range, every value
+  (both ends included) equally likely.
 - `flag` / `unflag` set or clear one flag or a list of flags.
 - Keys that aren't stats or `flag`/`unflag` are ignored at runtime but rejected by the validator
   (this includes `perTurnEffect`).
