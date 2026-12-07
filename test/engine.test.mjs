@@ -100,14 +100,36 @@ test('reckless bot picks the choice with the biggest total delta', () => {
   assert.ok(playRun(pack, strategies.reckless, 3).state.ending);
 });
 
-test('reckless bot can burn out, a random player almost never does', () => {
+test('a careless bot can burn out, a random player almost never does', () => {
   const rate = (pick) => {
     let n = 0;
     for (let i = 0; i < 1000; i++) if (playRun(pack, pick, 1 + i * 7919).state.ending === 'burned_out') n++;
     return n;
   };
-  assert.ok(rate(strategies.reckless) > 0, 'burned_out should be reachable by the reckless bot');
+  // reckless used to burn out only because it mis-scored choices (see the bot scoring test);
+  // scored properly it ends close to empty but alive, and chasing skill is what burns you out
+  assert.ok(rate(strategies.greedy('skill')) > 0, 'burned_out should be reachable by the max-skill bot');
+  assert.ok(simulate(pack, strategies.reckless, 200).stats.energy.sort((a, b) => a - b)[100] < 20, 'reckless should run energy down');
   assert.ok(rate(strategies.random) < 50, 'burned_out should stay rare for a random player');
+});
+
+test('bots score choices the way choose() applies them', () => {
+  const p = structuredClone(pack);
+  const pickWith = (bot, choices) => { p.events[0].choices = choices; return bot(createGame(p, { seed: 1 })); };
+  // flag / unflag are names, not amounts (used to make the score NaN, so such a choice was never picked)
+  assert.equal(pickWith(strategies.reckless, [{ label: 'a', effect: { mood: 1 } }, { label: 'b', effect: { money: 50, flag: 'x' } }]), 1);
+  // a [lo, hi] range counts as its middle (was NaN for reckless, a string for greedy)
+  assert.equal(pickWith(strategies.reckless, [{ label: 'a', effect: { mood: 1 } }, { label: 'b', effect: { money: [100, 300] } }]), 1);
+  assert.equal(pickWith(strategies.greedy('money'), [{ label: 'a', effect: { money: 5 } }, { label: 'b', effect: { money: [100, 300] } }]), 1);
+  // greedy weighs the failure too: +30 or -100 at even odds is worse than a sure +10
+  assert.equal(pickWith(strategies.greedy('money'), [{ label: 'a', effect: { money: 10 } },
+    { label: 'b', chance: 0.5, success: { effect: { money: 30 } }, failure: { effect: { money: -100 } } }]), 0);
+  // with `chance` and `success`, the choice's own effect is never applied, so it doesn't count
+  assert.equal(pickWith(strategies.greedy('money'), [{ label: 'a', effect: { money: 10 } },
+    { label: 'b', effect: { money: 100 }, chance: 0.5, success: { effect: { money: 0 } } }]), 0);
+  // without `success`, the choice's own effect is the success
+  assert.equal(pickWith(strategies.greedy('money'), [{ label: 'a', effect: { money: 10 } },
+    { label: 'b', effect: { money: 100 }, chance: 0.5 }]), 1);
 });
 
 test('botsFor lists every bot, or just the one asked for', () => {
