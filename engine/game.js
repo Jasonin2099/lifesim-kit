@@ -141,16 +141,26 @@ export function loadGame(pack, json) {
 function saveProblem(pack, st) {
   const ids = new Set((pack.events ?? []).map((e) => e.id));
   const stats = Object.keys(pack.stats ?? {});
-  if (!st.stats || typeof st.stats !== 'object') return 'no stats';
-  const missing = stats.filter((k) => typeof st.stats[k] !== 'number');
+  // arrays are objects, so a stats: [5] save used to load into a pack whose only stat is "0"
+  if (!st.stats || typeof st.stats !== 'object' || Array.isArray(st.stats)) return 'no stats';
+  // JSON 1e999 parses as Infinity; typeof Infinity === 'number', so it used to load
+  const missing = stats.filter((k) => typeof st.stats[k] !== 'number' || !Number.isFinite(st.stats[k]));
   if (missing.length) return `no value for stat ${missing.join(', ')}`;
   const extra = Object.keys(st.stats).filter((k) => !stats.includes(k));
   if (extra.length) return `stat ${extra.join(', ')} is not in the pack`;
-  if (!Array.isArray(st.queue) || !Array.isArray(st.seen) || !Array.isArray(st.log) || !st.flags || typeof st.flags !== 'object') return 'missing queue / seen / log / flags';
+  // flags: [] is an object too: it loaded, then JSON.stringify dropped flags set later
+  if (!Array.isArray(st.queue) || !Array.isArray(st.seen) || !Array.isArray(st.log) || !st.flags || typeof st.flags !== 'object' || Array.isArray(st.flags)) return 'missing queue / seen / log / flags';
   if (!Number.isInteger(st.turn) || st.turn < 1 || st.turn > pack.turns) return `turn ${st.turn} is outside 1..${pack.turns}`;
   if (!Number.isInteger(st.rng)) return 'no RNG state';
   const gone = st.queue.filter((id) => !ids.has(id));
   if (gone.length) return `event ${gone.join(', ')} is not in the pack`;
+  // entered() returns entered.changes as-is; a missing / non-array changes made the demo crash on .length
+  if (st.entered != null) {
+    const ch = st.entered.changes;
+    if (typeof st.entered !== 'object' || Array.isArray(st.entered) || typeof st.entered.event !== 'string' || !Array.isArray(ch)
+      || ch.some((c) => !c || typeof c !== 'object' || typeof c.key !== 'string' || typeof c.delta !== 'number' || !Number.isFinite(c.delta)))
+      return 'bad entered';
+  }
   if (st.ended) return st.ending === null || (pack.endings ?? []).some((e) => e.id === st.ending) ? null : `ending ${st.ending} is not in the pack`;
   if (!st.queue.length) return 'nothing left to play';
   return null;
