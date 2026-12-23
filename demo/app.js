@@ -1,5 +1,6 @@
 import { createGame, loadGame } from '../engine/game.js';
 import { fill } from '../engine/text.js';
+import { statBarWidth } from './bar.js';
 
 // packs the demo can load; ?pack=<id> picks one (unknown ids fall back to the first)
 const PACKS = ['first-job', 'night-market'];
@@ -43,7 +44,7 @@ const deltas = (cs) => cs.map((c) => `${T(pack.stats[c.key].label)} ${c.delta > 
 
 function stats() {
   return `<div class="card stats">${Object.entries(pack.stats).map(([k, d]) => {
-    const v = game.state.stats[k], w = d.max < 1000 ? (100 * v) / d.max : null;
+    const v = game.state.stats[k], w = statBarWidth(v, d);
     return `<div class="stat">${esc(T(d.label))}<b>${v}</b>${w !== null ? `<div class="bar"><i style="width:${w}%"></i></div>` : ''}</div>`;
   }).join('')}</div>`;
 }

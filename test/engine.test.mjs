@@ -733,3 +733,40 @@ test('a save from before the pack changed is refused instead of loading a stuck 
   while (!g.state.ended) g.choose(0);
   assert.equal(loadGame(pack, g.save()).state.ended, true);
 });
+
+test('loadGame refuses malformed saves that used to slip past typeof === object', () => {
+  const g = createGame(pack, { seed: 9 });
+  g.choose(0);
+  const saved = g.save();
+  assert.ok(loadGame(pack, saved));
+  const withMut = (mut) => { const st = JSON.parse(saved); mut(st); return JSON.stringify(st); };
+
+  // arrays are objects: flags: [] loaded, then a later flag set was dropped by JSON.stringify
+  assert.throws(() => loadGame(pack, withMut((st) => { st.flags = []; })), /incompatible save/);
+  assert.throws(() => loadGame(pack, withMut((st) => { st.flags = ['met_neighbor']; })), /incompatible save/);
+  // JSON 1e999 is Infinity; typeof Infinity === 'number', so it used to load
+  assert.throws(() => loadGame(pack, saved.replace(/"energy":-?\d+(\.\d+)?/, '"energy":1e999')), /incompatible save/);
+  assert.throws(() => loadGame(pack, saved.replace(/"energy":-?\d+(\.\d+)?/, '"energy":-1e999')), /incompatible save/);
+  // entered without a changes array made entered() return undefined and the demo crash on .length
+  assert.throws(() => loadGame(pack, withMut((st) => { st.entered = { event: st.queue[0] }; })), /incompatible save/);
+  assert.throws(() => loadGame(pack, withMut((st) => { st.entered = { event: st.queue[0], changes: null }; })), /incompatible save/);
+  assert.throws(() => loadGame(pack, withMut((st) => { st.entered = { event: st.queue[0], changes: 'nope' }; })), /incompatible save/);
+  assert.throws(() => loadGame(pack, withMut((st) => { st.entered = []; })), /incompatible save/);
+
+  // a pack whose only stat is named "0" used to accept stats: [5] as if it were { "0": 5 }
+  const numPack = {
+    id: 'n', turns: 2, stats: { 0: { initial: 5, min: 0, max: 10 } },
+    events: [{ id: 'e', choices: [{ label: 'ok', effect: { 0: 1 } }] }],
+    endings: [{ id: 'end' }],
+  };
+  const ng = createGame(numPack, { seed: 1 });
+  assert.ok(loadGame(numPack, ng.save()));
+  const asArray = JSON.parse(ng.save()); asArray.stats = [5];
+  assert.throws(() => loadGame(numPack, JSON.stringify(asArray)), /incompatible save/);
+
+  // a real onEnter save still loads
+  const market = JSON.parse(readFileSync(new URL('../packs/night-market/pack.json', import.meta.url)));
+  const rain = createGame(market, { seed: 1 });
+  while (rain.current()?.id !== 'rain') rain.choose(0);
+  assert.deepEqual(loadGame(market, rain.save()).entered(), rain.entered());
+});

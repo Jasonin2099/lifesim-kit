@@ -3,6 +3,19 @@
 ## Unreleased
 
 ### Fixed
+- Demo stat bars used `100 * v / max`, which assumed every stat started at 0 and
+  had a positive max. A custom pack with `min: -50, max: 50` drew a negative CSS
+  width at the floor; `min: 10, max: 100` started the bar at 10 % instead of empty;
+  `max: 0` divided by zero. The fill is now `(v - min) / (max - min)` clamped to
+  0..100, still only when `max < 1000`. `first-job` and `night-market` (every
+  barred stat is `min: 0`) look the same.
+- `loadGame()` accepted some malformed saves that slipped past `typeof … === 'object'`.
+  `flags: []` loaded, then `JSON.stringify` dropped flags set later; a pack whose
+  only stat was named `"0"` accepted `stats: [5]`; JSON `1e999` became `Infinity`
+  and loaded as a stat value; `entered` without a `changes` array made
+  `entered()` return `undefined`, and the demo crashed on `.length`. Those saves
+  are refused with `incompatible save: …`. Valid saves, including a night-market
+  rain `onEnter`, still load. `npm run simulate` is unchanged.
 - Simulator bots mis-scored choices. `flag` / `unflag` were added up as amounts, so the
   reckless bot scored any choice that sets a flag as `NaN` and never picked it; a `[lo, hi]`
   range was `NaN` for reckless and a string for the greedy `max-…` bots; greedy ignored the

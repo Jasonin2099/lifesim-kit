@@ -37,7 +37,7 @@ simulator) lists things that load fine but are probably wrong.
 |---|---|---|
 | `label` | | Display name. |
 | `initial` | `0` | Value at the start of a run. |
-| `min`, `max` | none | Every change is rounded and clamped to this range. The demo draws a bar when `max < 1000`. |
+| `min`, `max` | none | Every change is rounded and clamped to this range. The demo draws a bar when `max` is set, below 1000, and above `min` (`min` defaults to 0); the fill is `(value - min) / (max - min)`. |
 
 `initial`, `min` and `max` must be numbers, `min` not above `max`, and `initial` inside `min..max` (it is not clamped, so the run would start out of range): `validatePack()` errors otherwise.
 
