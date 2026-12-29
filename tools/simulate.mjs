@@ -3,13 +3,21 @@
 //   node tools/simulate.mjs [packs/first-job/pack.json] [--n 1000] [--seed 1] [--json out.json] [--bot reckless] [--curve]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { botsFor, simulate, median } from '../engine/autoplay.js';
-import { packWarnings } from '../engine/game.js';
+import { packWarnings, validatePack } from '../engine/game.js';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const file = args.find((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--')) ?? new URL('../packs/first-job/pack.json', import.meta.url);
-const pack = JSON.parse(readFileSync(file, 'utf8'));
-const N = Number(opt('n', 1000)), seed0 = Number(opt('seed', 1));
+const nRaw = opt('n', 1000), seedRaw = opt('seed', 1);
+const N = Number(nRaw), seed0 = Number(seedRaw);
+if (!Number.isInteger(N) || N < 1) { console.error(`--n must be a whole number >= 1, got ${JSON.stringify(nRaw)}`); process.exit(1); }
+if (!Number.isFinite(seed0)) { console.error(`--seed must be a finite number, got ${JSON.stringify(seedRaw)}`); process.exit(1); }
+
+let pack;
+try { pack = JSON.parse(readFileSync(file, 'utf8')); }
+catch (e) { console.error(e.message); process.exit(1); }
+try { validatePack(pack); }
+catch (e) { console.error(e.message); process.exit(1); }
 const name = (x) => (typeof x === 'object' ? x.en ?? Object.values(x)[0] : x);
 for (const w of packWarnings(pack)) console.warn('warning: ' + w);
 
