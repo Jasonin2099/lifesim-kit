@@ -50,6 +50,9 @@ export const median = (v) => [...v].sort((a, b) => a - b)[v.length >> 1];
 // onEnter totals per event ({ shown, runs, delta: { stat: summed real change } }) and the
 // per-turn median curve, plus average steps (logged events, i.e. choices made) per ending in `steps`. Used by tools/simulate.mjs.
 export function simulate(pack, pick, n, seed0 = 1) {
+  // NaN n skips the loop and still "succeeds"; a NaN seed makes every run use the same coerced 0
+  if (!(Number.isInteger(n) && n >= 1)) throw new Error(`n must be a whole number >= 1, got ${n}`);
+  if (!(typeof seed0 === 'number' && Number.isFinite(seed0))) throw new Error(`seed must be a finite number, got ${seed0}`);
   const r = { runs: n, endings: {}, steps: {}, stats: {}, seen: {}, onEnter: {}, curve: [] };
   const byId = new Map(pack.events.map((e) => [e.id, e]));
   const perTurn = []; // perTurn[t][stat] = values at the start of turn t+1, one per run that got there
@@ -77,6 +80,13 @@ export function simulate(pack, pick, n, seed0 = 1) {
     for (const id of hit) r.onEnter[id].runs++;
   }
   for (const id of Object.keys(r.steps)) r.steps[id] = Math.round((10 * r.steps[id]) / r.endings[id]) / 10;
-  r.curve = perTurn.map((byStat, t) => ({ turn: t + 1, runs: Object.values(byStat)[0].length, median: Object.fromEntries(Object.entries(byStat).map(([k, v]) => [k, median(v)])) }));
+  // A skipped turn (nothing eligible) leaves a hole in perTurn. Array.map keeps the hole,
+  // JSON turns it into null, and --curve then crashes on `c.turn`. Emit only turns that ran.
+  r.curve = [];
+  for (let t = 0; t < perTurn.length; t++) {
+    const byStat = perTurn[t];
+    if (!byStat) continue;
+    r.curve.push({ turn: t + 1, runs: Object.values(byStat)[0].length, median: Object.fromEntries(Object.entries(byStat).map(([k, v]) => [k, median(v)])) });
+  }
   return r;
 }
