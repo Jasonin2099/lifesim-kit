@@ -3,8 +3,13 @@
 import { next } from './rng.js';
 
 export function clamp(pack, key, v) {
-  const d = pack.stats[key];
+  const d = pack.stats && Object.hasOwn(pack.stats, key) ? pack.stats[key] : undefined;
   return d ? Math.max(d.min ?? -Infinity, Math.min(d.max ?? Infinity, Math.round(v))) : v;
+}
+
+// `flags[name] = true` cannot store `__proto__` (that assignment hits the prototype setter).
+function setFlag(flags, name) {
+  Object.defineProperty(flags, name, { value: true, enumerable: true, writable: true, configurable: true });
 }
 
 // [lo, hi] means "a random whole amount in this range", every value equally likely (a reversed
@@ -20,13 +25,13 @@ function ranged(state, [a, b]) {
 export function applyEffect(pack, state, effect = {}) {
   const changes = [];
   for (const [k, raw] of Object.entries(effect)) {
-    if (!(k in state.stats)) continue;
+    if (!Object.hasOwn(state.stats, k)) continue;
     const v = Array.isArray(raw) ? ranged(state, raw) : raw;
     const before = state.stats[k];
     state.stats[k] = clamp(pack, k, before + v);
     if (state.stats[k] !== before) changes.push({ key: k, delta: state.stats[k] - before });
   }
-  for (const f of [].concat(effect.flag ?? [])) state.flags[f] = true;
+  for (const f of [].concat(effect.flag ?? [])) setFlag(state.flags, f);
   for (const f of [].concat(effect.unflag ?? [])) delete state.flags[f];
   return changes;
 }

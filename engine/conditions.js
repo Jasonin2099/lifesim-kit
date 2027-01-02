@@ -9,8 +9,13 @@ export function check(state, c) {
   if (c.all) return c.all.every((x) => check(state, x));
   if (c.any) return c.any.some((x) => check(state, x));
   if (c.not) return !check(state, c.not);
-  if (c.stat) return inRange(state.stats[c.stat], c.min, c.max);
-  if (c.flag) return c.eq === false ? !state.flags[c.flag] : Boolean(state.flags[c.flag]);
+  // Own properties only: `flags.toString` / `flags.constructor` live on Object.prototype and
+  // used to make `{ flag: 'toString' }` true even when the flag was never set.
+  if (c.stat) return Object.hasOwn(state.stats, c.stat) && inRange(state.stats[c.stat], c.min, c.max);
+  if (c.flag) {
+    const on = Object.hasOwn(state.flags, c.flag) && Boolean(state.flags[c.flag]);
+    return c.eq === false ? !on : on;
+  }
   if (c.turn) return inRange(state.turn, c.turn.min, c.turn.max);
   if (c.seen) return state.seen.includes(c.seen);
   throw new Error('unknown condition: ' + JSON.stringify(c));
